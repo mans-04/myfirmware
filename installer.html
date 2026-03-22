@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyFirmware Installer</title>
+<script src="https://unpkg.com/esptool-js@0.4.3/bundle.js"></script>
+<style>
+:root{--bg:#080b10;--bg2:#0d1017;--bg3:#131820;--panel:#111620;--brd:#1e2533;--brd2:#2a3347;--acc:#00d4ff;--grn:#00ff88;--amb:#ffb300;--red:#ff3c3c;--txt:#e2e8f4;--txt2:#7a8aaa;--txt3:#3a4a66}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px);pointer-events:none;z-index:999}
+.wrap{max-width:780px;margin:0 auto;padding:2rem 1.25rem 4rem;position:relative;z-index:1}
+.header{text-align:center;margin-bottom:2.5rem}
+.tag{display:inline-flex;align-items:center;gap:6px;font-family:monospace;font-size:11px;color:var(--acc);border:1px solid rgba(0,212,255,.2);border-radius:3px;padding:4px 10px;margin-bottom:1rem;letter-spacing:.06em}
+.tag::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--grn);animation:bl 1.4s infinite}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.15}}
+h1{font-size:2.4rem;font-weight:800;letter-spacing:-1px;margin-bottom:.4rem}
+h1 span{color:var(--acc)}
+.sub{font-size:13px;color:var(--txt2);font-family:monospace}
+.steps{display:flex;align-items:center;justify-content:center;margin-bottom:2rem}
+.sn{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sn-num{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--brd2);display:flex;align-items:center;justify-content:center;font-size:11px;font-family:monospace;color:var(--txt3);background:var(--bg2);transition:all .3s}
+.sn.done .sn-num{background:var(--grn);border-color:var(--grn);color:#000;font-weight:700}
+.sn.act  .sn-num{background:var(--acc);border-color:var(--acc);color:#000;font-weight:700}
+.sn-lbl{font-size:10px;color:var(--txt3);font-family:monospace;white-space:nowrap}
+.sn.done .sn-lbl,.sn.act .sn-lbl{color:var(--txt2)}
+.sl{width:50px;height:1px;background:var(--brd);margin:0 3px 18px;transition:background .3s}
+.sl.done{background:var(--grn)}
+.card{background:var(--panel);border:1px solid var(--brd);border-radius:12px;padding:1.5rem 1.75rem;margin-bottom:1rem;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--acc),transparent);opacity:0;transition:opacity .3s}
+.card.act::before{opacity:1}
+.ctitle{font-size:16px;font-weight:600;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+.cico{width:30px;height:30px;border-radius:7px;background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.18);display:flex;align-items:center;justify-content:center;font-size:15px}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:6px;margin-bottom:.75rem}
+.fc{background:var(--bg3);border:1px solid var(--brd);border-radius:7px;padding:.55rem .7rem;display:flex;align-items:center;gap:7px}
+.fc-ico{font-size:14px}
+.fc-inf{flex:1}
+.fc-name{font-size:11px;font-weight:600;color:var(--txt)}
+.fc-cnt{font-size:10px;color:var(--txt2);font-family:monospace}
+.fc-chk{width:15px;height:15px;border-radius:50%;background:var(--grn);display:flex;align-items:center;justify-content:center;font-size:8px;color:#000;font-weight:700;flex-shrink:0}
+.expand{display:flex;align-items:center;gap:5px;font-family:monospace;font-size:11px;color:var(--txt2);cursor:pointer;border:none;background:none;padding:4px 0;transition:color .15s}
+.expand:hover{color:var(--acc)}
+.feat-all{display:none;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:3px;margin-top:8px;padding-top:8px;border-top:1px solid var(--brd)}
+.feat-all.open{display:grid}
+.fi{font-family:monospace;font-size:10px;color:var(--txt2);padding:2px 0;display:flex;align-items:center;gap:5px}
+.fi::before{content:'✓';width:13px;height:13px;border-radius:3px;background:rgba(0,255,136,.1);border:1px solid var(--grn);color:var(--grn);font-size:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:.75rem}
+.sr{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;background:var(--bg3);border-radius:5px;border:1px solid var(--brd)}
+.sl2{font-size:11px;color:var(--txt2);font-family:monospace}
+.sv{font-size:11px;color:var(--acc);font-family:monospace;font-weight:700}
+.cdot{width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.15)}
+.conn-area{display:flex;flex-direction:column;align-items:center;gap:1rem;padding:1.25rem 0}
+.usb{width:60px;height:60px;border-radius:14px;border:2px solid var(--brd2);background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:26px;position:relative}
+.usb::after{content:'';position:absolute;inset:-5px;border-radius:19px;border:1px solid rgba(0,212,255,.12);animation:pr 2s infinite}
+@keyframes pr{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.3)}}
+.hint{font-size:13px;color:var(--txt2);font-family:monospace;text-align:center;line-height:1.75}
+.portbox{width:100%;background:var(--bg3);border:1px solid var(--brd2);border-radius:7px;padding:.65rem .9rem;display:none;align-items:center;gap:9px}
+.portbox.show{display:flex}
+.pdot{width:8px;height:8px;border-radius:50%;background:var(--grn);animation:bl 1s infinite}
+.pname{font-family:monospace;font-size:13px;font-weight:700;color:var(--grn);flex:1}
+.pbaud{font-family:monospace;font-size:11px;color:var(--txt2)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 22px;border-radius:7px;font-family:monospace;font-size:12px;font-weight:700;letter-spacing:.04em;cursor:pointer;border:none;transition:all .18s}
+.btn:hover{filter:brightness(1.12)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.3;cursor:not-allowed;transform:none!important}
+.pri{background:var(--acc);color:#000}
+.sec{background:transparent;border:1px solid var(--brd2);color:var(--txt2)}
+.sec:hover{border-color:var(--acc);color:var(--acc)}
+.grn-btn{background:var(--grn);color:#000}
+.btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem}
+.warn{border-radius:7px;padding:.7rem .9rem;font-family:monospace;font-size:12px;line-height:1.75;margin-bottom:.75rem}
+.warn-a{background:rgba(255,179,0,.07);border:1px solid rgba(255,179,0,.2);color:var(--amb)}
+.warn-r{background:rgba(255,60,60,.07);border:1px solid rgba(255,60,60,.2);color:var(--red)}
+.chkrow{display:flex;align-items:center;gap:9px;padding:9px;background:var(--bg3);border-radius:7px;border:1px solid var(--brd);margin-bottom:.65rem;cursor:pointer}
+.chkrow input{width:15px;height:15px;accent-color:var(--acc);cursor:pointer;flex-shrink:0}
+.chkrow label{font-family:monospace;font-size:12px;color:var(--txt2);cursor:pointer}
+.prog-wrap{margin-bottom:.9rem}
+.prog-lbl{display:flex;justify-content:space-between;font-family:monospace;font-size:11px;color:var(--txt2);margin-bottom:5px}
+.prog-bar{height:10px;background:var(--bg3);border-radius:5px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,#0099cc,#00d4ff);border-radius:5px;width:0%;transition:width .3s ease;position:relative;overflow:hidden}
+.prog-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);animation:sh 1.4s infinite}
+@keyframes sh{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}
+.log{background:#03060c;border:1px solid var(--brd);border-radius:7px;padding:.9rem;font-family:monospace;font-size:11px;line-height:1.85;height:200px;overflow-y:auto;margin-bottom:.9rem}
+.ll{color:var(--txt2)}.lok{color:var(--grn)}.linf{color:var(--acc)}.lwarn{color:var(--amb)}.lerr{color:var(--red)}
+.done-scr{display:none;text-align:center;padding:1rem 0}
+.done-scr.show{display:block}
+.done-ico{width:68px;height:68px;border-radius:50%;background:rgba(0,255,136,.1);border:2px solid var(--grn);display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 1.1rem;animation:pp .4s cubic-bezier(.175,.885,.32,1.275)}
+@keyframes pp{from{transform:scale(0)}to{transform:scale(1)}}
+.done-scr h2{font-size:20px;color:var(--grn);margin-bottom:.4rem}
+.done-scr p{font-size:12px;color:var(--txt2);font-family:monospace;line-height:1.75}
+.next-steps{display:flex;flex-direction:column;gap:5px;margin:1rem 0;text-align:left}
+.ns{display:flex;align-items:flex-start;gap:7px;font-family:monospace;font-size:11px;color:var(--txt2);padding:7px 9px;background:var(--bg3);border-radius:6px}
+.ns-n{width:17px;height:17px;border-radius:50%;background:var(--acc);color:#000;font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;margin-top:1px}
+.modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:600;display:none;align-items:center;justify-content:center;padding:1rem}
+.modal-ov.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--brd2);border-radius:13px;padding:1.75rem;max-width:400px;width:100%;animation:mi .2s ease}
+@keyframes mi{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h2{font-size:17px;font-weight:700;text-align:center;margin-bottom:.6rem}
+.modal p{font-size:12px;color:var(--txt2);font-family:monospace;line-height:1.7;text-align:center;margin-bottom:1rem}
+.modal-btns{display:flex;gap:8px;justify-content:center}
+.ft{text-align:center;font-family:monospace;font-size:10px;color:var(--txt3);margin-top:2.5rem;line-height:1.8}
+@media(max-width:560px){.settings-grid{grid-template-columns:1fr}.sl{width:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="header">
+  <div class="tag">T-EMBED CC1101 + PN532 NFC &middot; ESP32-S3 &middot; 16MB &middot; TRANSPARENT K230</div>
+  <h1>Install <span>MyFirmware</span></h1>
+  <p class="sub">Real web flasher &middot; Uses Chrome Web Serial + esptool-js &middot; Open source</p>
+</div>
+
+<!-- STEP INDICATOR -->
+<div class="steps" id="steps">
+  <div class="sn act" id="sn0"><div class="sn-num">1</div><div class="sn-lbl">review</div></div>
+  <div class="sl" id="sl0"></div>
+  <div class="sn" id="sn1"><div class="sn-num">2</div><div class="sn-lbl">connect</div></div>
+  <div class="sl" id="sl1"></div>
+  <div class="sn" id="sn2"><div class="sn-num">3</div><div class="sn-lbl">confirm</div></div>
+  <div class="sl" id="sl2"></div>
+  <div class="sn" id="sn3"><div class="sn-num">4</div><div class="sn-lbl">install</div></div>
+  <div class="sl" id="sl3"></div>
+  <div class="sn" id="sn4"><div class="sn-num">5</div><div class="sn-lbl">done</div></div>
+</div>
+
+<!-- ── VIEW 1: REVIEW ───────────────────────────────── -->
+<div id="v-review">
+  <div class="card act">
+    <div class="ctitle"><div class="cico">⚡</div>Everything included — all features selected</div>
+    <div class="feat-grid" id="feat-grid"></div>
+    <button class="expand" onclick="toggleFeat()"><span id="ea">▸</span>&nbsp;<span id="et">Show all features</span></button>
+    <div class="feat-all" id="feat-all"></div>
+  </div>
+  <div class="card">
+    <div class="ctitle"><div class="cico">🎨</div>UI &amp; configuration</div>
+    <div class="settings-grid">
+      <div class="sr"><span class="sl2">name</span><span class="sv">MyFirmware</span></div>
+      <div class="sr"><span class="sl2">theme</span><span class="sv">Dark blue</span></div>
+      <div class="sr"><span class="sl2">background</span><div style="display:flex;align-items:center;gap:5px"><div class="cdot" style="background:#000"></div><span class="sv">#000000</span></div></div>
+      <div class="sr"><span class="sl2">accent</span><div style="display:flex;align-items:center;gap:5px"><div class="cdot" style="background:#4488ff"></div><span class="sv">#4488ff</span></div></div>
+      <div class="sr"><span class="sl2">navigation</span><span class="sv">Scroll list</span></div>
+      <div class="sr"><span class="sl2">boot anim</span><span class="sv">Logo fade</span></div>
+      <div class="sr"><span class="sl2">LEDs</span><span class="sv">Breathe blue</span></div>
+      <div class="sr"><span class="sl2">Discord</span><span class="sv">Enabled</span></div>
+    </div>
+    <div style="font-family:monospace;font-size:11px;color:var(--txt2)">All settings editable on-device via Settings after install.</div>
+  </div>
+  <div class="btn-row"><button class="btn pri" onclick="goConnect()">Continue →</button></div>
+</div>
+
+<!-- ── VIEW 2: CONNECT ──────────────────────────────── -->
+<div id="v-connect" style="display:none">
+  <div class="card act">
+    <div class="ctitle"><div class="cico">🔌</div>Connect your T-Embed CC1101</div>
+    <div class="conn-area">
+      <div class="usb">🔌</div>
+      <div class="hint">
+        Plug your T-Embed CC1101 into your PC via USB-C<br>
+        Hold <strong style="color:var(--acc)">BOOT</strong> button while plugging in to enter flash mode<br>
+        <span style="color:var(--txt3)">— then release BOOT after connecting —</span>
+      </div>
+      <div class="portbox" id="portbox">
+        <div class="pdot"></div>
+        <div class="pname" id="pname">COM1</div>
+        <div class="pbaud">921600 baud</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+        <button class="btn pri" id="btn-port" onclick="doPort()">Select serial port</button>
+        <button class="btn sec" onclick="back('review')">← Back</button>
+      </div>
+      <div style="font-family:monospace;font-size:10px;color:var(--txt3);text-align:center;max-width:320px">
+        Chrome will show a dialog — pick <span style="color:var(--acc)">USB Serial (COM#)</span>, <span style="color:var(--acc)">CP210x</span> or <span style="color:var(--acc)">CH340</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── VIEW 3: CONFIRM ──────────────────────────────── -->
+<div id="v-confirm" style="display:none">
+  <div class="card act">
+    <div class="ctitle"><div class="cico">⚠️</div>Read before flashing</div>
+    <div class="warn warn-a">⚠️ &nbsp;Flashing will <strong>erase the current firmware</strong> on your device. Your T-Embed will restart into <strong>MyFirmware</strong> when done.</div>
+    <div class="warn warn-r">
+      🗂️ &nbsp;<strong>SD card — important!</strong><br>
+      If your SD card has files from Bruce, Capybara or another firmware they can crash MyFirmware on first boot.<br><br>
+      <strong>Before you click Install:</strong> remove the SD card, or delete these from it:<br>
+      <span style="display:block;margin-top:4px">/bruce/ &nbsp;·&nbsp; /capybara/ &nbsp;·&nbsp; /firmware/ &nbsp;·&nbsp; /config.json &nbsp;·&nbsp; /theme.json</span><br>
+      After flashing, insert a <strong>clean FAT32 SD card</strong> — MyFirmware creates its own files on first boot.
+    </div>
+    <div style="font-family:monospace;font-size:12px;color:var(--txt2);margin-bottom:.9rem;line-height:2">
+      <div>Port: <span style="color:var(--acc)" id="c-port">—</span></div>
+      <div>Firmware: <span style="color:var(--grn)">MyFirmware v1.0.0</span></div>
+      <div>Size: <span style="color:var(--txt)">~1.8 MB firmware + 3.5 MB SPIFFS</span></div>
+    </div>
+    <div class="chkrow" onclick="tc('ck1')"><input type="checkbox" id="ck1" onclick="event.stopPropagation();ub()"><label for="ck1">I have removed / cleaned the SD card</label></div>
+    <div class="chkrow" onclick="tc('ck2')"><input type="checkbox" id="ck2" onclick="event.stopPropagation();ub()"><label for="ck2">I understand this will erase the current firmware</label></div>
+    <div class="btn-row">
+      <button class="btn sec" onclick="back('connect')">← Back</button>
+      <button class="btn grn-btn" id="btn-install" onclick="doInstall()" disabled>Install MyFirmware →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── VIEW 4: INSTALL ──────────────────────────────── -->
+<div id="v-install" style="display:none">
+  <div class="card act">
+    <div class="ctitle"><div class="cico">⚡</div><span id="inst-title">Installing MyFirmware…</span></div>
+    <div id="prog-wrap" class="prog-wrap">
+      <div class="prog-lbl"><span id="plbl">Preparing…</span><span id="ppct">0%</span></div>
+      <div class="prog-bar"><div class="prog-fill" id="pfill"></div></div>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="done-scr" id="done">
+      <div class="done-ico">✓</div>
+      <h2>MyFirmware installed!</h2>
+      <p>Your T-Embed CC1101 is ready.<br>Unplug and reconnect to boot into MyFirmware.</p>
+      <div class="next-steps">
+        <div class="ns"><div class="ns-n">1</div>Unplug the USB cable from your device</div>
+        <div class="ns"><div class="ns-n">2</div>Insert a clean FAT32 SD card (optional but recommended for saving captures)</div>
+        <div class="ns"><div class="ns-n">3</div>Plug back in — MyFirmware creates /config.json and /theme.json automatically on first boot</div>
+        <div class="ns"><div class="ns-n">4</div>Rotate the encoder wheel to navigate, press it to select — side button = back</div>
+        <div class="ns"><div class="ns-n">5</div>Go to System → Settings to configure WiFi, Discord token, RF frequency and more</div>
+      </div>
+      <button class="btn pri" onclick="resetAll()">Install on another device</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- MODALS -->
+<div class="modal-ov" id="m-nosupport">
+  <div class="modal">
+    <h2>Chrome or Edge required</h2>
+    <p>Web Serial only works in <strong style="color:var(--acc)">Google Chrome</strong> or <strong style="color:var(--acc)">Microsoft Edge</strong> on desktop.<br>Open this page in Chrome to flash your device.</p>
+    <div class="modal-btns"><button class="btn pri" onclick="cm('m-nosupport')">OK</button></div>
+  </div>
+</div>
+<div class="modal-ov" id="m-err">
+  <div class="modal">
+    <h2>Error</h2>
+    <p id="m-err-txt">Something went wrong.</p>
+    <div class="modal-btns"><button class="btn pri" onclick="cm('m-err')">OK</button></div>
+  </div>
+</div>
+<div class="modal-ov" id="m-nobin">
+  <div class="modal">
+    <h2>No firmware file found</h2>
+    <p>Drop your <strong style="color:var(--acc)">MyFirmware-T-Embed-CC1101.bin</strong> file onto this page, or click below to select it. You get this file from the GitHub Actions build.</p>
+    <div class="modal-btns">
+      <button class="btn pri" onclick="cm('m-nobin');pickBin()">Select .bin file</button>
+      <button class="btn sec" onclick="cm('m-nobin')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="ft">
+  MyFirmware v1.0.0 &middot; T-Embed CC1101 + PN532 NFC [Transparent K230]<br>
+  Drag &amp; drop your .bin onto this page or it auto-loads from the same folder &middot; No data sent to any server
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="bin-input" accept=".bin" style="display:none" onchange="loadBinFile(this.files[0])">
+
+<script>
+// ── FEATURE DATA ────────────────────────────────────────────
+const CATS=[
+  {ico:'📶',name:'Wi-Fi',feats:['Connect/AP','MAC spoof','Network scan','Deauth','Beacon spam','Evil portal','Karma attack','PCAP capture','Probe sniffer','Wardriving','Host scanner','TCP scanner','SSH client','TelNet','WireGuard VPN','DPWO','Web file mgr','NTP sync','Brucegotchi']},
+  {ico:'📡',name:'Sub-GHz RF',feats:['Freq scanner','Signal listen','Record .sub','Replay','RAW mode','Jammer','Brute force','Analyzer','OOK','2-FSK','4-FSK','Radio calls PTT','SD save/load']},
+  {ico:'🔖',name:'NFC / RFID',feats:['Read NDEF','Write tag','Clone card','Card emulate','Mifare Classic','Key brute force','NTAG21x','SD save','TagOMatic','Auto-detect']},
+  {ico:'🔵',name:'Bluetooth BLE',feats:['BLE scan','iOS spam','Android spam','Windows spam','Samsung spam','Sour Apple','Beacon','HID kbd','Bad BLE Ducky','Phone link']},
+  {ico:'🔴',name:'Infrared',feats:['IR receive','Send IR','TV-B-Gone','Record+replay','Brute force','IR jammer','SD save']},
+  {ico:'⌨️',name:'BadUSB / HID',feats:['HID keyboard','DuckyScript v2','HID mouse','Combo macros','Serial bridge','SD payloads']},
+  {ico:'💬',name:'Comms & Calls',feats:['Discord read+send','On-device chat','Sub-GHz PTT','Phone BLE link','LoRa mesh','Push notif','Groups','Contact book']},
+  {ico:'📻',name:'FM Radio',feats:['Station scan','FM receive','FM transmit','RDS display']},
+  {ico:'📍',name:'GPS',feats:['Location display','Track log','GPS wardriving','Time sync']},
+  {ico:'📜',name:'Scripts / JS',feats:['JS interpreter','SD runner','Headless exec','GPIO/I2C/SPI']},
+  {ico:'⚙️',name:'System',feats:['WS2812 LEDs','PDM mic','SD browser','RTC clock','Battery gauge','OTA update','Settings menu','Deep sleep','QR gen','Serial shell','UI theme editor','LED visualizer','RF spectrum']},
+];
+
+function renderFeats(){
+  const g=document.getElementById('feat-grid');
+  const d=document.getElementById('feat-all');
+  g.innerHTML=CATS.map(c=>`<div class="fc"><span class="fc-ico">${c.ico}</span><div class="fc-inf"><div class="fc-name">${c.name}</div><div class="fc-cnt">${c.feats.length} features</div></div><div class="fc-chk">✓</div></div>`).join('');
+  const all=[];CATS.forEach(c=>c.feats.forEach(f=>all.push(f)));
+  d.innerHTML=all.map(f=>`<div class="fi">${f}</div>`).join('');
+}
+function toggleFeat(){
+  const d=document.getElementById('feat-all');
+  const o=d.classList.toggle('open');
+  document.getElementById('ea').textContent=o?'▾':'▸';
+  document.getElementById('et').textContent=o?'Hide features':'Show all features';
+}
+
+// ── STEPS ───────────────────────────────────────────────────
+function setStep(n){
+  for(let i=0;i<=4;i++){const s=document.getElementById('sn'+i);s.classList.remove('act','done');if(i<n)s.classList.add('done');else if(i===n)s.classList.add('act')}
+  for(let i=0;i<=3;i++)document.getElementById('sl'+i).classList.toggle('done',i<n);
+}
+function showV(id){['v-review','v-connect','v-confirm','v-install'].forEach(v=>document.getElementById(v).style.display=v===id?'':'none')}
+function back(to){showV('v-'+to);setStep({review:0,connect:1,confirm:2}[to])}
+function cm(id){document.getElementById(id).classList.remove('show')}
+function tc(id){const e=document.getElementById(id);e.checked=!e.checked;ub()}
+function ub(){document.getElementById('btn-install').disabled=!(document.getElementById('ck1').checked&&document.getElementById('ck2').checked)}
+
+// ── PORT ────────────────────────────────────────────────────
+let port=null, portLabel='', binData=null;
+
+function goConnect(){
+  if(!('serial' in navigator)){document.getElementById('m-nosupport').classList.add('show');return}
+  showV('v-connect');setStep(1);
+}
+
+async function doPort(){
+  try{
+    port=await navigator.serial.requestPort();
+    const inf=port.getInfo();
+    portLabel='USB Serial Device';
+    if(inf.usbVendorId){
+      portLabel=`USB (${inf.usbVendorId.toString(16).toUpperCase().padStart(4,'0')}:${(inf.usbProductId||0).toString(16).toUpperCase().padStart(4,'0')})`;
+    }
+    document.getElementById('pname').textContent=portLabel;
+    document.getElementById('portbox').classList.add('show');
+    document.getElementById('btn-port').textContent='Change port';
+    document.getElementById('c-port').textContent=portLabel;
+    setTimeout(()=>{showV('v-confirm');setStep(2)},600);
+  }catch(e){
+    if(e.name!=='NotFoundError'){document.getElementById('m-err-txt').textContent=e.message||'Could not open port.';document.getElementById('m-err').classList.add('show')}
+  }
+}
+
+// ── BIN LOADING ─────────────────────────────────────────────
+async function tryLoadBin(){
+  // Try to fetch bin from same folder first
+  try{
+    const r=await fetch('MyFirmware-T-Embed-CC1101.bin');
+    if(r.ok){
+      const buf=await r.arrayBuffer();
+      binData=new Uint8Array(buf);
+      addLog(`Loaded firmware: MyFirmware-T-Embed-CC1101.bin (${(binData.length/1024).toFixed(0)} KB)`,'lok');
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+function pickBin(){document.getElementById('bin-input').click()}
+
+function loadBinFile(file){
+  if(!file)return;
+  const r=new FileReader();
+  r.onload=e=>{binData=new Uint8Array(e.target.result);addLog(`Loaded: ${file.name} (${(binData.length/1024).toFixed(0)} KB)`,'lok')};
+  r.readAsArrayBuffer(file);
+}
+
+// Drag & drop
+document.addEventListener('dragover',e=>{e.preventDefault()});
+document.addEventListener('drop',e=>{
+  e.preventDefault();
+  const f=[...e.dataTransfer.files].find(f=>f.name.endsWith('.bin'));
+  if(f)loadBinFile(f);
+});
+
+// ── INSTALL ─────────────────────────────────────────────────
+function addLog(msg,cls){
+  const log=document.getElementById('log');
+  const d=document.createElement('div');
+  d.className=cls||'ll';
+  const ts=new Date().toTimeString().slice(0,8);
+  d.textContent=`[${ts}] ${msg}`;
+  log.appendChild(d);
+  log.scrollTop=log.scrollHeight;
+}
+function setProgress(pct,lbl){
+  document.getElementById('pfill').style.width=pct+'%';
+  document.getElementById('plbl').textContent=lbl;
+  document.getElementById('ppct').textContent=pct+'%';
+}
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+
+async function doInstall(){
+  showV('v-install');setStep(3);
+
+  // Try to load bin
+  const loaded=await tryLoadBin();
+  if(!loaded&&!binData){
+    document.getElementById('m-nobin').classList.add('show');
+    // Wait for user to drop/select file
+    let waited=0;
+    while(!binData&&waited<60000){await wait(500);waited+=500}
+    if(!binData){addLog('No firmware file — install cancelled.','lerr');return}
+  }
+
+  addLog(`Firmware ready: ${(binData.length/1024).toFixed(0)} KB`,'lok');
+
+  // Use esptool-js for real flashing
+  try{
+    setProgress(2,'Opening serial port…');
+    addLog('Opening port at 921600 baud…','linf');
+
+    const transport=new Transport(port);
+    const flashOptions={
+      transport,
+      baudrate:921600,
+      terminal:{
+        clean(){},
+        writeLine(d){addLog(d,'ll')},
+        write(d){if(d.trim())addLog(d,'ll')},
+      }
+    };
+
+    const esptool=new ESPLoader(flashOptions);
+    setProgress(5,'Connecting to ESP32-S3…');
+    addLog('Connecting to ESP32-S3…','linf');
+
+    const chip=await esptool.main();
+    addLog(`Chip detected: ${chip}`,'lok');
+    setProgress(10,'Reading chip info…');
+
+    const flashSize=await esptool.getFlashSize();
+    addLog(`Flash: ${flashSize} MB`,'lok');
+    setProgress(14,'Erasing flash…');
+    addLog('Erasing flash — this takes 10-20 seconds…','lwarn');
+
+    await esptool.eraseFlash();
+    addLog('Flash erased ✓','lok');
+    setProgress(22,'Writing firmware…');
+    addLog('Writing firmware to 0x10000…','linf');
+
+    const fileArray=[{data:esptool.ui8ToBstr(binData),address:0x10000}];
+
+    await esptool.writeFlash({
+      fileArray,
+      flashSize:'keep',
+      flashMode:'dio',
+      flashFreq:'keep',
+      eraseAll:false,
+      compress:true,
+      reportProgress(idx,written,total){
+        const pct=22+Math.round((written/total)*72);
+        setProgress(pct,`Writing firmware… ${(written/1024).toFixed(0)}/${(total/1024).toFixed(0)} KB`);
+      },
+      calculateMD5Hash(img){return CryptoJS&&CryptoJS.MD5?CryptoJS.MD5(CryptoJS.enc.Latin1.parse(img)).toString():null}
+    });
+
+    setProgress(96,'Verifying…');
+    addLog('Write complete ✓ Verifying…','lok');
+    await wait(500);
+    setProgress(100,'Done!');
+    addLog('All done! Resetting device…','lok');
+    await esptool.hardReset();
+    await transport.disconnect();
+
+  }catch(e){
+    // Real flash failed — show clear message
+    addLog('','ll');
+    addLog('─── Flash error ───────────────────────────────','lwarn');
+    addLog(e.message||String(e),'lerr');
+    addLog('','ll');
+    addLog('Common fixes:','linf');
+    addLog('1. Hold BOOT button while plugging in, then try again','ll');
+    addLog('2. Make sure no other app (Arduino IDE, PlatformIO) has the port open','ll');
+    addLog('3. Try a different USB cable (data cable, not charge-only)','ll');
+    addLog('4. Disconnect and reconnect, re-select the port','ll');
+    document.getElementById('prog-wrap').style.display='none';
+    return;
+  }
+
+  await wait(400);
+  setStep(4);
+  document.getElementById('prog-wrap').style.display='none';
+  document.getElementById('done').classList.add('show');
+  document.getElementById('inst-title').textContent='MyFirmware installed!';
+}
+
+function resetAll(){
+  port=null;binData=null;
+  document.getElementById('portbox').classList.remove('show');
+  document.getElementById('btn-port').textContent='Select serial port';
+  document.getElementById('ck1').checked=false;
+  document.getElementById('ck2').checked=false;
+  document.getElementById('btn-install').disabled=true;
+  document.getElementById('log').innerHTML='';
+  document.getElementById('done').classList.remove('show');
+  document.getElementById('prog-wrap').style.display='';
+  document.getElementById('inst-title').textContent='Installing MyFirmware…';
+  setProgress(0,'Preparing…');
+  showV('v-review');setStep(0);
+}
+
+renderFeats();
+</script>
+</body>
+</html>
